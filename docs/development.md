@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Touch-oriented business UI or control panel | Web / Phoenix, accessed through a browser | Networking verified; the specific project, browser compatibility, and service remain unverified |
 | Close integration with the JingOS desktop | Qt Quick / QML matching the installed Qt 5.15.2 and interfaces | System Qt libraries confirmed; development SDK not configured |
-| Flutter desktop UI | Package a Linux ARM64 release with a compatible Flatpak runtime | GSMLG basic use, 2x sizing/touch, and keyboard entry confirmed on 2026-11-21; Chinese display confirmed on 2026-11-22 |
+| Flutter desktop UI | Build an ARM64 release with a compatible runtime and device graphics profile | GSMLG PowerVR rendering, 2× sizing/touch, and Editor keyboard confirmed; see the [GPU profile](flutter-gpu-2026-11-30.md) for deployment and limits |
 | Independently distributed desktop app | Build an aarch64 Flatpak with a matching runtime | Calculator CLI and GUI passed with the combined kernel patches, and the user confirmed touch and sound; custom apps need separate acceptance tests |
 | Long-running Elixir backend service | ARM64 Release including ERTS, managed by systemd | Hardware and system prerequisites are available; no project has been selected or deployed |
 
@@ -35,6 +35,8 @@ Run graphical tests in the tablet's desktop session. If testing software renderi
 
 ## Flutter Linux desktop apps
 
+The current GSMLG desktop entry selects the [native Wayland GPU profile](flutter-gpu-2026-11-30.md), with 2× application layout and the repaired Editor keyboard dependency. The original Flatpak described below remains the software fallback; direct `flatpak run` commands do not select the GPU profile.
+
 On 2026-11-21, the existing GSMLG ARM64 Linux release from `rock-5-itx` was packaged and installed for `gao` as `org.gsmlg.app`. Its source revision is `d5120c82c6bd956ea630941a4f686cab3d7954cf`, built with Flutter **3.47.7** and Dart **3.13.5**, with local LLM support disabled. The existing executable, plugins, and application assets were reused; no Flutter SDK is needed on the tablet. The original kiosk process on `rock-5-itx` remained running.
 
 The native executable requires glibc 2.34, and its secure-storage plugin requires 2.38; JingOS provides 2.31. The Flatpak uses the already installed `org.gnome.Platform/aarch64/51`, whose glibc was 2.44 at this check, together with its GTK3, GStreamer, and libsecret libraries. A build for another CPU architecture, or a bundle requiring newer native symbols, needs a separate compatibility check.
@@ -47,20 +49,20 @@ flatpak info --user --show-commit org.gsmlg.app
 flatpak run --user org.gsmlg.app
 ```
 
-The installed commit is `34e5d12bf19f059e62ffa1625ea9e5813dbb830d4bd96de719bfa9dc3db78f2b`, including the screen-keyboard integration and Chinese font profile below. The app wrapper sets `LD_LIBRARY_PATH=/app/lib/gsmlg/lib:/app/lib`, `LIBGL_ALWAYS_SOFTWARE=1`, and `LP_NUM_THREADS=2` for this app. The startup log reported the Impeller OpenGLESSDF backend. This verifies a software-rendering deployment; hardware acceleration has not been established.
+The retained Flatpak commit is `34e5d12bf19f059e62ffa1625ea9e5813dbb830d4bd96de719bfa9dc3db78f2b`, including the screen-keyboard integration and Chinese font profile below. Its wrapper sets `LD_LIBRARY_PATH=/app/lib/gsmlg/lib:/app/lib`, `LIBGL_ALWAYS_SOFTWARE=1`, and `LP_NUM_THREADS=2`. This describes the original software-rendering deployment. The separate GPU launcher verifies a real PowerVR context and preserves this installed fallback.
 
 ### HiDPI configuration
 
 The user confirmed that GSMLG was usable, then reported that text, buttons, and icons were all too small. GTK 3.24.52 in the app's native Wayland session reported scale 1 and a logical monitor size of 2072 by 1512. A process-local `GDK_SCALE=2` probe still reported scale 1 on Wayland. Flutter 3.47.7's Linux embedder derives its viewport pixel ratio and input-coordinate scaling from GTK's widget scale factor.
 
-The current device profile runs **only GSMLG** through Xwayland with a GTK scale factor of 2. Run as `gao`:
+The retained software fallback runs **only GSMLG** through Xwayland with a GTK scale factor of 2. To configure that fallback, run as `gao`:
 
 ```bash
 flatpak override --user --nosocket=wayland --socket=x11 \
   --env=GDK_BACKEND=x11 --env=GDK_SCALE=2 org.gsmlg.app
 ```
 
-Close GSMLG normally, then reopen it from its home screen icon or with `flatpak run --user org.gsmlg.app`. The override persists for future launches. A probe using the saved profile, without additional launch flags, reported an X11 display, GTK widget/monitor scales of 2, and a logical monitor size of 1036 by 756. The restarted app remained running with the saved environment and a responsive 2072-by-1470 Xwayland window. The user confirmed that the size and touch behavior were satisfactory. A full reboot has not been tested with this profile.
+Close GSMLG normally, then use `flatpak run --user org.gsmlg.app` to select this fallback. The override persists for future Flatpak launches. A probe using the saved profile, without additional launch flags, reported an X11 display, GTK widget/monitor scales of 2, and a logical monitor size of 1036 by 756. The restarted app remained running with the saved environment and a responsive 2072-by-1470 Xwayland window. The user confirmed that the size and touch behavior were satisfactory. A full reboot has not been tested with this profile.
 
 The previous override state and DPI verification records are retained under `dpi-20261121T112950Z-57jlv4px/` inside the maintenance directory below. That initial state had no app-specific override file. If these display settings remain the only user overrides, `flatpak override --user --reset org.gsmlg.app` restores the original profile after restarting the app. If other overrides have since been added, preserve them when reverting the display settings.
 
@@ -80,7 +82,7 @@ LD_LIBRARY_PATH=/app/lib/gsmlg/lib:/app/lib
 org.maliit.server=talk
 ```
 
-The Maliit address is discovered through D-Bus; its peer connection uses an abstract Unix socket reachable through the app's existing shared network namespace. No host filesystem grant was added to the installed app. This integration targets the GTK3/X11 profile above; native Wayland and other GTK versions need separate checks.
+The Maliit address is discovered through D-Bus; its peer connection uses an abstract Unix socket reachable through the app's existing shared network namespace. No host filesystem grant was added to the installed app. This original integration targets the GTK3/X11 profile above. The later [GPU profile](flutter-gpu-2026-11-30.md) reuses Maliit on native Wayland and adds the published Editor keyboard fix; other GTK versions need separate checks.
 
 Loader relocation checks passed, a sandbox probe selected the `Maliit` context and read the server address, and the restarted GSMLG process loaded both Maliit libraries while retaining scale 2. The user then confirmed automatic keyboard popup and text entry. The validation did not record the entered text. Complex composition, additional keyboard layouts, and a full reboot have not been tested.
 
@@ -124,10 +126,10 @@ Packaging and acceptance findings:
 - All 157 files listed in the original build manifest passed hash verification after transfer. The font rebuild intentionally changes only `FontManifest.json` among those original files, as explained above. Dynamic-loader relocation checks passed for the runner, SQLite, and Tree-sitter libraries in the chosen runtime.
 - PNG launcher icons must be at most 512 pixels per side for Flatpak export. The package exports a 256-pixel PNG and the original SVG; the original application icon assets are preserved.
 - A `flatpak build` test needed an explicit display variable, then failed because GTK's image-loader helper tried to spawn an uninstalled app. After installation, the same nested-sandbox probe passed. Test the installed application when validating these helpers.
-- The initial native Wayland window submitted a 2072-by-1470 buffer, and the user confirmed basic use. The current profile uses Xwayland with user-confirmed 2x sizing/touch and Maliit keyboard input. Its window, live process, input module, and service access were checked separately. Other application features need separate acceptance. AT-SPI and unsupported desktop-portal settings produced startup warnings and remain unverified.
-- `/usr/share/applications/org.gsmlg.app.desktop` links to the user's stable Flatpak export, following the [home screen integration procedure](software-management.md#missing-home-screen-icons). KDE found one launcher, JingOS saved it at `0,11`, and previous positions were preserved. Icon visibility, tapping this new icon, and a full device reboot remain unverified.
+- The initial native Wayland window submitted a 2072-by-1470 buffer, and the user confirmed basic use. The software fallback uses Xwayland with user-confirmed 2× sizing/touch and Maliit keyboard input. Its window, live process, input module, and service access were checked separately. Later GPU acceptance is recorded in the [GPU profile](flutter-gpu-2026-11-30.md). Other application features, AT-SPI, and unsupported desktop-portal settings need separate validation.
+- The original `/usr/share/applications/org.gsmlg.app.desktop` linked to the user's stable Flatpak export, following the [home screen integration procedure](software-management.md#missing-home-screen-icons). KDE found one launcher, JingOS saved it at `0,11`, and previous positions were preserved. The GPU profile now switches that same entry and preserves the layout; a full device reboot remains untested.
 
-App data belongs to the tablet user under `~/.var/app/org.gsmlg.app/`; the kiosk's account data and credentials were not copied. To remove this test installation, use `flatpak uninstall --user org.gsmlg.app` and remove only its matching system launcher link as described in the software guide. Preserve app data unless deletion is intended.
+App data belongs to the tablet user under `~/.var/app/org.gsmlg.app/`; the kiosk's account data and credentials were not copied. The active GPU profile depends on the retained Flatpak for portal identity; do not uninstall it while using that profile. Eventual removal requires retiring its matching system/user launcher links before `flatpak uninstall --user org.gsmlg.app`. Preserve app data unless deletion is intended.
 
 ## Flatpak application development
 

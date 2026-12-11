@@ -4,7 +4,7 @@ This repository documents software management and development on a JingPad C1 ru
 
 ## Current status
 
-Updated: **2026-11-24**. Initial hardware and Flatpak tests took place on November 12-14, kernel source research on November 16, and the 4.14 backport and device acceptance tests are complete. Wireless SSH and SFTP access were enabled and tested on November 22. Read-only PD charging investigation on November 24 found a driver reporting bug; its candidate fix has passed offline checks but has not been installed.
+Updated: **2026-11-30**. The 4.14 backport and device acceptance tests are complete. Wireless SSH and SFTP were enabled and tested on November 22. The November 24 PD reporting fix remains uninstalled. The GSMLG GPU profile now uses PowerVR on native Wayland, with accepted 2× sizing, touch, and the repaired Editor keyboard.
 
 | Item | Current state |
 | --- | --- |
@@ -17,6 +17,7 @@ Updated: **2026-11-24**. Initial hardware and Flatpak tests took place on Novemb
 | USB-C charging | 100W C-to-C source negotiated at 5V/2A; candidate PD reporting fix is uninstalled; existing 9V/2A driver path remains unverified on hardware |
 | APT | Still the system package manager; the original JingOS repositories are unavailable |
 | Flatpak | Calculator 51.1 CLI and GUI tests passed; `2+2` returned `4`, and the user confirmed that Calculator, touch, and sound work normally |
+| GSMLG | Device-specific PowerVR GPU profile with original app data; software Flatpak retained for rollback; Chinese keyboard switching unresolved; full reboot untested |
 | Development services | Erlang/Elixir is not installed; no Elixir/Phoenix service has been deployed |
 
 **The combined 4.14 patches passed boot, driver compatibility, and Flatpak Calculator acceptance tests on this device. Follow the guide to evaluate aarch64 Flatpak desktop apps, use ARM64 APT packages for the same Ubuntu release for system tools, and use an ARM64 Release with systemd for Elixir services.**
@@ -25,7 +26,7 @@ The old OSTree 10 MiB summary limit was resolved, allowing ARM64 GNOME Calculato
 
 Kernel source remains available. A UD710 Linux 5.15.178 port with a matching board device tree was also found, but it has not been shown to boot on this C1. This project backported `STATX_MNT_ID` to the existing 4.14 kernel and verified display, touch, and speakers. Linux 5.8 introduced the upstream interface; upgrading the entire kernel is not required to obtain it. See [kernel source and upgrade feasibility](docs/kernel-upgrade-research.md).
 
-The combined kernel booted successfully. Checks passed for all 11,524 exported symbol entries, 4,352 configuration options, and 710 driver-required symbols, along with 24 mount ID syscall checks, positive and negative proc sandbox controls, and Ticket protocol tests. Restoring proc and Ticket behavior missing from the published source made KWin/PowerVR compositing, audio, and power services responsive. Calculator CLI, GUI, and manual touch/sound tests passed. Other apps, portals, app GPU acceleration, and suspend/resume need separate validation. Patches and probes are linked from the [execution log](docs/kernel-backport-2026-11-18.md).
+The combined kernel booted successfully. Checks passed for all 11,524 exported symbol entries, 4,352 configuration options, and 710 driver-required symbols, along with 24 mount ID syscall checks, positive and negative proc sandbox controls, and Ticket protocol tests. Restoring proc and Ticket behavior missing from the published source made KWin/PowerVR compositing, audio, and power services responsive. Calculator CLI, GUI, and manual touch/sound tests passed. Later [GSMLG GPU checks](docs/flutter-gpu-2026-11-30.md) verify one application profile and scoped file forwarding; other apps, portal functions, and suspend/resume need separate validation. Patches and probes are linked from the [execution log](docs/kernel-backport-2026-11-18.md).
 
 ## Reading order
 
@@ -38,6 +39,7 @@ The combined kernel booted successfully. Checks passed for all 11,524 exported s
 7. [4.14 mount ID backport execution log](docs/kernel-backport-2026-11-18.md): builds, boot signing, backups, failed attempts, and final device acceptance.
 8. [Rebuilding application and update services](docs/self-hosted-services.md): observed vendor APIs, signed Flatpak/APT repositories, client migration, staged validation, and rollback requirements.
 9. [USB-C PD charging investigation](docs/charging-protocol-investigation-2026-11-24.md): observed 5V contract, existing 9V driver path, charge-type bug, offline candidate checks, and remaining hardware validation.
+10. [GSMLG GPU profile](docs/flutter-gpu-2026-11-30.md): PowerVR runtime integration, Editor keyboard fix, original data, desktop launchers, and rollback.
 
 ## Connect to the device
 
